@@ -75,23 +75,36 @@ def send_discord_alert(listing):
             ],
         }],
     }
-    requests.post(url, headers=headers, json=payload, timeout=15).raise_for_status()
+    r = requests.post(url, headers=headers, json=payload, timeout=15)
+    print(f"  -> Discord POST status={r.status_code} for {listing['id']}")
+    r.raise_for_status()
 
 def main():
-    # Load ROI rules from D1
     configs = {row["scope"]: row for row in d1_query("SELECT * FROM roi_config")}
+    print(f"Loaded {len(configs)} roi_config rows from D1")
+
     search_terms = ["synthesizer", "roland", "korg", "gamecube", "n64", "turntable", "marantz", "estate", "moving lot"]
+    total_new = 0
 
     for term in search_terms:
         q = urllib.parse.quote(term)
-        rss_url = f"https://austin.craigslist.org/search/sss?query={q}&format=rss"
-        resp = requests.get(rss_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        rss_url = f"https://austin.craigslist.org/search/sss?query={q}&postal=78641&search_distance=25&format=rss"
+        resp = requests.get(rss_url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}, timeout=15)
+        print(f"[{term}] HTTP {resp.status_code} | bytes={len(resp.text)}")
         if resp.status_code != 200:
             continue
 
-        root = ET.fromstring(resp.text)
+        try:
+            root = ET.fromstring(resp.text)
+        except ET.ParseError as e:
+            print(f"[{term}] XML parse error: {e} | snippet={resp.text[:150]!r}")
+            continue
+
         ns = {"rss": "http://purl.org/rss/1.0/"}
-        for item in root.findall("rss:item", ns)[:10]:
+        items = root.findall("rss:item", ns)
+        print(f"[{term}] rss:item count={len(items)} | root_tag={root.tag}")
+
+        for item in items[:10]:
             title = item.findtext("rss:title", "", ns)
             link = item.findtext("rss:link", "", ns)
             desc = item.findtext("rss:description", "", ns)
@@ -100,25 +113,15 @@ def main():
 
             lid = hashlib.sha1(link.encode()).hexdigest()[:12]
             if d1_query("SELECT id FROM listings WHERE id = ?", [lid]):
-                continue  # Already seen
+                continue
 
             cat, urgency = classify_and_score(title, desc)
             cat = cat or "general"
             asking = parse_price(title)
             cfg = configs.get(cat, configs.get("default", {"min_ask_ratio": 0.40}))
 
-            # Initial wave anchors based on asking price (swap with eBay/Reverb comp once added)
             wave1 = round(asking * max(cfg.get("min_ask_ratio", 0.40), 0.45)) if asking else None
             wave2 = round(asking * 0.65) if asking else None
 
             d1_query(
-                "INSERT INTO listings (id, source, title, url, asking_price, category, urgency_score, wave1_offer, wave2_offer) VALUES (?, 'craigslist', ?, ?, ?, ?, ?, ?, ?)",
-                [lid, title, link, asking, cat, urgency, wave1, wave2],
-            )
-            send_discord_alert({
-                "id": lid, "title": title, "url": link, "asking_price": asking,
-                "category": cat, "urgency_score": urgency, "wave1_offer": wave1, "wave2_offer": wave2,
-            })
-
-if __name__ == "__main__":
-    main()
+                "INSERT INTO listings (id, source, title, url, asking_price, category, urgency_score, wave1_offer, wave2_offer) VALUES (?, 'craigslist', ?,
