@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Local Arbitrage Bot — Low-Baller Tracker v2</title>
+  <title>Local Arbitrage Bot — Low-Baller Tracker v3</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -61,7 +61,6 @@
       background: var(--accent-dim);
       color: var(--accent);
       font-weight: 700;
-      vertical-align: middle;
     }
 
     header .sub {
@@ -100,6 +99,67 @@
       border-radius: 10px;
       padding: 16px;
     }
+
+    .section-title {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    /* Target Sources & Zip Bar */
+    .source-grid {
+      display: grid;
+      grid-template-columns: 140px 110px 1.2fr 1.6fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 960px) {
+      .source-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .source-checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 7px 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.82rem;
+    }
+
+    .source-checks label {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      margin: 0;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .source-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .source-link {
+      font-size: 0.78rem;
+      color: var(--blue);
+      text-decoration: none;
+      padding: 4px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel-2);
+    }
+
+    .source-link:hover { border-color: var(--blue); }
 
     .top-grid {
       display: grid;
@@ -144,7 +204,8 @@
 
     input[type="text"],
     input[type="url"],
-    input[type="number"] {
+    input[type="number"],
+    select {
       width: 100%;
       padding: 8px 10px;
       border-radius: 7px;
@@ -269,8 +330,8 @@
   <div class="container">
     <header>
       <div>
-        <h1>Local Arbitrage Bot <span class="version-pill">v2</span></h1>
-        <div class="sub">Client-side CSV/JSON low-ball calculator, filter workbench &amp; Discord alert sender</div>
+        <h1>Local Arbitrage Bot <span class="version-pill">v3</span></h1>
+        <div class="sub">Local source launcher, CSV/JSON low-ball calculator, filter workbench &amp; Discord alert sender</div>
       </div>
       <div class="header-actions">
         <button id="demo-btn" class="btn" type="button" onclick="loadDemoDeals()">Load Demo Deals</button>
@@ -279,9 +340,45 @@
       </div>
     </header>
 
+    <!-- NEW: Target ZIP & Sources Selector -->
+    <div class="card">
+      <div class="section-title">1. Target Area &amp; Sources (opens on your own IP to avoid 403s)</div>
+      <div class="source-grid">
+        <div class="ctrl">
+          <label for="zip-input">ZIP Code</label>
+          <input type="text" id="zip-input" value="78641" maxlength="10" placeholder="e.g. 78641" oninput="updateSourceLinks()" />
+        </div>
+        <div class="ctrl">
+          <label for="radius-input">Radius (mi)</label>
+          <select id="radius-input" onchange="updateSourceLinks()">
+            <option value="10">10 mi</option>
+            <option value="25" selected>25 mi</option>
+            <option value="50">50 mi</option>
+            <option value="100">100 mi</option>
+          </select>
+        </div>
+        <div class="ctrl">
+          <label for="keyword-input">Item Keyword</label>
+          <input type="text" id="keyword-input" value="dewalt" placeholder="e.g. mower, rtx, iphone..." oninput="updateSourceLinks()" />
+        </div>
+        <div class="ctrl">
+          <label>Check Sources to Pull From</label>
+          <div class="source-checks">
+            <label><input type="checkbox" class="src-cb" value="craigslist" checked onchange="updateSourceLinks()" /> Craigslist</label>
+            <label><input type="checkbox" class="src-cb" value="fb" checked onchange="updateSourceLinks()" /> FB Marketplace</label>
+            <label><input type="checkbox" class="src-cb" value="offerup" checked onchange="updateSourceLinks()" /> OfferUp</label>
+            <label><input type="checkbox" class="src-cb" value="ebay" onchange="updateSourceLinks()" /> eBay Local</label>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="button" onclick="buildLinksNotice()">Generate Links</button>
+      </div>
+      <div id="source-links" class="source-links"></div>
+    </div>
+
+    <!-- Drop Zone + Webhook -->
     <div class="card top-grid">
       <div id="drop-zone" class="drop-zone">
-        <div><strong>Drag &amp; drop</strong> scraped CSV or JSON here</div>
+        <div><strong>2. Drag &amp; drop</strong> scraped CSV or JSON here</div>
         <label class="btn btn-primary btn-sm">
           Choose File
           <input type="file" id="file-input" accept=".csv,.json" hidden />
@@ -321,7 +418,7 @@
 
     <div class="card controls-grid">
       <div class="ctrl">
-        <label for="search-input">Search Title</label>
+        <label for="search-input">Filter Loaded Titles</label>
         <input type="text" id="search-input" placeholder="e.g. RTX, iPhone, mower, bike..." oninput="render()" />
       </div>
       <div class="ctrl">
@@ -359,3 +456,386 @@
         <tbody id="deals-tbody">
           <tr>
             <td colspan="8" class="empty-row">No listings loaded yet. Drop a CSV/JSON or click <strong>Load Demo Deals</strong>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    console.log("Local Arbitrage Bot v3 script loaded.");
+
+    let idCounter = 1;
+    function makeId() {
+      return "deal_" + Date.now() + "_" + (idCounter++);
+    }
+
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const statusText = document.getElementById("import-status");
+    const webhookInput = document.getElementById("discord-webhook");
+    const sendDiscordBtn = document.getElementById("send-discord-btn");
+    const exportCsvBtn = document.getElementById("export-csv-btn");
+    const sourceLinksEl = document.getElementById("source-links");
+
+    const searchInput = document.getElementById("search-input");
+    const offerPctSlider = document.getElementById("offer-pct");
+    const feePctSlider = document.getElementById("fee-pct");
+    const offerPctVal = document.getElementById("offer-pct-val");
+    const feePctVal = document.getElementById("fee-pct-val");
+    const minProfitInput = document.getElementById("min-profit");
+    const maxBudgetInput = document.getElementById("max-budget");
+    const tbody = document.getElementById("deals-tbody");
+
+    const kpiCount = document.getElementById("kpi-count");
+    const kpiHot = document.getElementById("kpi-hot");
+    const kpiProfit = document.getElementById("kpi-profit");
+    const kpiRoi = document.getElementById("kpi-roi");
+
+    let rawDeals = [];
+    let filteredDeals = [];
+    let sortKey = "roi";
+    let sortDir = "desc";
+
+    try {
+      const savedWebhook = localStorage.getItem("lowballer_discord_webhook");
+      if (savedWebhook) webhookInput.value = savedWebhook;
+      webhookInput.addEventListener("input", () => {
+        localStorage.setItem("lowballer_discord_webhook", webhookInput.value.trim());
+      });
+    } catch (e) {
+      console.warn("localStorage unavailable:", e);
+    }
+
+    function updateSourceLinks() {
+      const zip = encodeURIComponent((document.getElementById("zip-input").value || "").trim());
+      const radius = encodeURIComponent(document.getElementById("radius-input").value || "25");
+      const kw = encodeURIComponent((document.getElementById("keyword-input").value || "").trim());
+      const checked = Array.from(document.querySelectorAll(".src-cb:checked")).map((c) => c.value);
+
+      const links = [];
+      if (checked.includes("craigslist")) {
+        links.push({ name: "Craigslist Search ↗", url: "https://austin.craigslist.org/search/sss?query=" + kw + "&postal=" + zip + "&search_distance=" + radius });
+      }
+      if (checked.includes("fb")) {
+        links.push({ name: "FB Marketplace ↗", url: "https://www.facebook.com/marketplace/search/?query=" + kw });
+      }
+      if (checked.includes("offerup")) {
+        links.push({ name: "OfferUp Search ↗", url: "https://offerup.com/search?q=" + kw });
+      }
+      if (checked.includes("ebay")) {
+        links.push({ name: "eBay Local ↗", url: "https://www.ebay.com/sch/i.html?_nkw=" + kw + "&_stpos=" + zip + "&_sadis=" + radius });
+      }
+
+      if (!links.length) {
+        sourceLinksEl.innerHTML = '<span class="status-text">Check at least one source above.</span>';
+        return;
+      }
+
+      sourceLinksEl.innerHTML = links.map((l) =>
+        '<a class="source-link" href="' + l.url + '" target="_blank" rel="noopener">' + l.name + '</a>'
+      ).join("");
+    }
+
+    function buildLinksNotice() {
+      updateSourceLinks();
+      statusText.textContent = "Source links updated for ZIP " + document.getElementById("zip-input").value + ". Click any link to open on your IP, scrape to CSV/JSON, and drop it here.";
+    }
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+      });
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    function updateSliders() {
+      offerPctVal.textContent = offerPctSlider.value + "%";
+      feePctVal.textContent = feePctSlider.value + "%";
+      render();
+    }
+
+    function setSort(key) {
+      if (sortKey === key) {
+        sortDir = sortDir === "desc" ? "asc" : "desc";
+      } else {
+        sortKey = key;
+        sortDir = "desc";
+      }
+      render();
+    }
+
+    function loadDemoDeals() {
+      try {
+        console.log("loadDemoDeals() clicked");
+        rawDeals = [
+          { id: makeId(), title: "DeWalt 20V MAX Brushless Combo Kit (Like New)", price: 180, marketValue: 260, url: "https://example.com/1" },
+          { id: makeId(), title: "NVIDIA RTX 4070 Founders Edition 12GB", price: 430, marketValue: 540, url: "https://example.com/2" },
+          { id: makeId(), title: "Honda HRX217 Lawn Mower - Runs Great", price: 320, marketValue: 450, url: "https://example.com/3" },
+          { id: makeId(), title: "Herman Miller Aeron Chair Size B", price: 350, marketValue: 480, url: "https://example.com/4" },
+          { id: makeId(), title: "Yeti Tundra 45 Cooler White", price: 210, marketValue: 250, url: "https://example.com/5" }
+        ];
+        statusText.textContent = "Loaded " + rawDeals.length + " demo listings. Tweak sliders or edit Est. Comps directly in the table.";
+        render();
+      } catch (err) {
+        console.error("loadDemoDeals error:", err);
+        statusText.textContent = "Error: " + err.message;
+      }
+    }
+
+    function clearAll() {
+      console.log("clearAll() clicked");
+      rawDeals = [];
+      fileInput.value = "";
+      statusText.textContent = "Cleared. Drop a CSV/JSON file or load demo deals.";
+      render();
+    }
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          let rows = [];
+          if (file.name.toLowerCase().endsWith(".json")) {
+            const parsed = JSON.parse(e.target.result);
+            rows = Array.isArray(parsed) ? parsed : [parsed];
+          } else if (file.name.toLowerCase().endsWith(".csv")) {
+            rows = parseCSV(e.target.result);
+          } else {
+            throw new Error("Please upload a .csv or .json file.");
+          }
+
+          rawDeals = rows
+            .map(normalizeItem)
+            .filter((item) => item.price > 0)
+            .map((item) => ({
+              id: makeId(),
+              title: item.title,
+              price: item.price,
+              marketValue: Math.round(item.price * 1.15),
+              url: item.url
+            }));
+
+          statusText.textContent = "Loaded " + rawDeals.length + " valid listings from " + file.name + ".";
+          render();
+        } catch (err) {
+          console.error("File import error:", err);
+          statusText.textContent = "Error: " + err.message;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+      if (lines.length < 2) return [];
+      const splitRow = (row) => {
+        const res = [];
+        let cur = "", inQ = false;
+        for (let i = 0; i < row.length; i++) {
+          const ch = row[i];
+          if (ch === '"' && row[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = !inQ;
+          else if (ch === "," && !inQ) { res.push(cur.trim()); cur = ""; }
+          else cur += ch;
+        }
+        res.push(cur.trim());
+        return res;
+      };
+      const headers = splitRow(lines[0]).map((h) => h.replace(/^"|"$/g, ""));
+      return lines.slice(1).map((line) => {
+        const vals = splitRow(line);
+        const obj = {};
+        headers.forEach((h, i) => (obj[h] = vals[i] ?? ""));
+        return obj;
+      });
+    }
+
+    function normalizeItem(row) {
+      const findVal = (keys) => {
+        const key = Object.keys(row).find((k) => keys.some((p) => k.toLowerCase().includes(p)));
+        return key ? row[key] : "";
+      };
+      const price = parseFloat(String(findVal(["price", "cost", "amount"])).replace(/[^0-9.]/g, "")) || 0;
+      return {
+        title: String(findVal(["title", "name", "listing", "item"]) || "Untitled"),
+        price,
+        url: String(findVal(["url", "link", "href"]) || "")
+      };
+    }
+
+    function calculateMetrics(deal) {
+      const offerPct = Number(offerPctSlider.value) / 100;
+      const feePct = Number(feePctSlider.value) / 100;
+      const offer = Math.round(deal.price * offerPct);
+      const netSale = deal.marketValue * (1 - feePct);
+      const profit = Math.round(netSale - offer);
+      const roi = offer > 0 ? Math.round((profit / offer) * 100) : 0;
+      return { ...deal, offer, profit, roi };
+    }
+
+    function render() {
+      const query = searchInput.value.trim().toLowerCase();
+      const minProfit = Number(minProfitInput.value) || 0;
+      const maxBudget = maxBudgetInput.value === "" ? Infinity : Number(maxBudgetInput.value);
+
+      filteredDeals = rawDeals
+        .map(calculateMetrics)
+        .filter((d) => {
+          if (query && !d.title.toLowerCase().includes(query)) return false;
+          if (d.profit < minProfit) return false;
+          if (d.offer > maxBudget) return false;
+          return true;
+        })
+        .sort((a, b) => {
+          const av = a[sortKey], bv = b[sortKey];
+          if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av);
+          return sortDir === "asc" ? av - bv : bv - av;
+        });
+
+      kpiCount.textContent = filteredDeals.length;
+      kpiHot.textContent = filteredDeals.filter((d) => d.roi >= 30).length;
+      const avgProfit = filteredDeals.length
+        ? Math.round(filteredDeals.reduce((s, d) => s + d.profit, 0) / filteredDeals.length)
+        : 0;
+      kpiProfit.textContent = "$" + avgProfit;
+      kpiRoi.textContent = filteredDeals.length
+        ? Math.max(...filteredDeals.map((d) => d.roi)) + "%"
+        : "0%";
+
+      sendDiscordBtn.disabled = filteredDeals.length === 0;
+      exportCsvBtn.disabled = filteredDeals.length === 0;
+
+      if (!filteredDeals.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty-row">No deals match your current filters.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filteredDeals.map((d) => {
+        const badgeClass = d.roi >= 30 ? "badge-hot" : d.roi >= 10 ? "badge-ok" : "badge-pass";
+        const badgeLabel = d.roi >= 30 ? "STRONG" : d.roi >= 10 ? "OK" : "PASS";
+        const titleHtml = d.url.startsWith("http")
+          ? '<a href="' + d.url + '" target="_blank" rel="noopener">' + escapeHtml(d.title) + '</a>'
+          : escapeHtml(d.title);
+
+        return (
+          '<tr>' +
+            '<td class="item-title">' + titleHtml + '</td>' +
+            '<td>$' + d.price.toLocaleString() + '</td>' +
+            '<td><input class="est-input" type="number" value="' + d.marketValue + '" data-id="' + d.id + '" step="10" /></td>' +
+            '<td><strong>$' + d.offer.toLocaleString() + '</strong></td>' +
+            '<td style="color:' + (d.profit >= 0 ? "var(--accent)" : "var(--bad)") + ';font-weight:700;">' + (d.profit >= 0 ? "+" : "") + '$' + d.profit.toLocaleString() + '</td>' +
+            '<td><strong>' + d.roi + '%</strong></td>' +
+            '<td><span class="badge ' + badgeClass + '">' + badgeLabel + '</span></td>' +
+            '<td><button class="btn btn-sm copy-btn" data-title="' + escapeAttr(d.title) + '" data-offer="' + d.offer + '">Copy Pitch</button></td>' +
+          '</tr>'
+        );
+      }).join("");
+
+      tbody.querySelectorAll(".est-input").forEach((inp) => {
+        inp.addEventListener("change", (e) => {
+          const id = e.target.dataset.id;
+          const val = parseFloat(e.target.value) || 0;
+          const target = rawDeals.find((d) => d.id === id);
+          if (target) {
+            target.marketValue = val;
+            render();
+          }
+        });
+      });
+
+      tbody.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const msg = 'Hey! Is the "' + btn.dataset.title + '" still available? I can pick up today with $' + btn.dataset.offer + ' cash if that works for you.';
+          try {
+            await navigator.clipboard.writeText(msg);
+            const orig = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => (btn.textContent = orig), 1200);
+          } catch (err) {
+            statusText.textContent = "Copy failed — browser blocked clipboard access.";
+          }
+        });
+      });
+    }
+
+    function exportCsv() {
+      const headers = ["Title", "Ask Price", "Est. Comps", "Target Offer", "Est. Profit", "ROI %", "URL"];
+      const lines = [headers.join(",")];
+      filteredDeals.forEach((d) => {
+        lines.push([
+          '"' + d.title.replace(/"/g, '""') + '"',
+          d.price,
+          d.marketValue,
+          d.offer,
+          d.profit,
+          d.roi,
+          '"' + d.url + '"'
+        ].join(","));
+      });
+      const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "filtered-arbitrage-deals.csv";
+      a.click();
+    }
+
+    async function sendToDiscord() {
+      const webhookUrl = webhookInput.value.trim();
+      if (!webhookUrl) {
+        statusText.textContent = "Paste a Discord webhook URL first.";
+        return;
+      }
+      const topDeals = filteredDeals.slice(0, 10);
+      const embeds = topDeals.map((d) => ({
+        title: d.title.slice(0, 256),
+        url: d.url.startsWith("http") ? d.url : undefined,
+        description: "**Ask:** $" + d.price + " | **Offer:** $" + d.offer + " | **Est. Profit:** $" + d.profit + " (" + d.roi + "% ROI)",
+        color: d.roi >= 30 ? 0x2ecc71 : 0xf59e0b
+      }));
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: "Local Arbitrage Bot",
+            content: "Sending **" + topDeals.length + "** filtered deals (out of " + filteredDeals.length + " visible):",
+            embeds
+          })
+        });
+        if (!res.ok) throw new Error("Discord returned " + res.status);
+        statusText.textContent = "Sent top " + topDeals.length + " filtered deals to Discord!";
+      } catch (err) {
+        console.error("Discord error:", err);
+        statusText.textContent = "Discord Error: " + err.message;
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function escapeAttr(s) {
+      return String(s).replace(/"/g, "&quot;");
+    }
+
+    updateSourceLinks();
+  </script>
+</body>
+</html>
