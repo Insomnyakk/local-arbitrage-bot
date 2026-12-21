@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Local Arbitrage Bot — Low-Baller Tracker</title>
+  <title>Local Arbitrage Bot — Low-Baller Tracker v2</title>
   <style>
     :root {
       --bg: #0f1117;
@@ -49,6 +49,19 @@
       margin: 0;
       font-size: 1.5rem;
       letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-pill {
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-weight: 700;
+      vertical-align: middle;
     }
 
     header .sub {
@@ -170,4 +183,179 @@
 
     .controls-grid {
       display: grid;
-      grid-template-columns: 1.
+      grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 900px) {
+      .controls-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    .ctrl label span { color: var(--accent); }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    th:hover { color: var(--text); }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .item-title a { color: var(--text); text-decoration: none; font-weight: 600; }
+    .item-title a:hover { color: var(--blue); text-decoration: underline; }
+
+    .est-input {
+      width: 92px !important;
+      padding: 5px 7px !important;
+      font-size: 0.85rem !important;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-hot { background: var(--accent-dim); color: var(--accent); }
+    .badge-ok { background: rgba(245, 158, 11, 0.16); color: var(--warn); }
+    .badge-pass { background: rgba(239, 68, 68, 0.15); color: var(--bad); }
+
+    .empty-row {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Local Arbitrage Bot <span class="version-pill">v2</span></h1>
+        <div class="sub">Client-side CSV/JSON low-ball calculator, filter workbench &amp; Discord alert sender</div>
+      </div>
+      <div class="header-actions">
+        <button id="demo-btn" class="btn" type="button" onclick="loadDemoDeals()">Load Demo Deals</button>
+        <button id="export-csv-btn" class="btn" type="button" onclick="exportCsv()" disabled>Export Filtered CSV</button>
+        <button id="clear-btn" class="btn" type="button" onclick="clearAll()">Clear</button>
+      </div>
+    </header>
+
+    <div class="card top-grid">
+      <div id="drop-zone" class="drop-zone">
+        <div><strong>Drag &amp; drop</strong> scraped CSV or JSON here</div>
+        <label class="btn btn-primary btn-sm">
+          Choose File
+          <input type="file" id="file-input" accept=".csv,.json" hidden />
+        </label>
+        <p id="import-status" class="status-text">Waiting for file — or hit "Load Demo Deals" above to test.</p>
+      </div>
+
+      <div class="webhook-box">
+        <label for="discord-webhook">Discord Webhook URL (saved in browser, optional)</label>
+        <input type="url" id="discord-webhook" placeholder="https://discord.com/api/webhooks/..." />
+        <div class="webhook-row">
+          <button id="send-discord-btn" class="btn btn-green" type="button" onclick="sendToDiscord()" disabled style="flex:1;">
+            Send Top Filtered Deals to Discord
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Visible Deals</div>
+        <div class="value" id="kpi-count">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Strong Flips (≥30% ROI)</div>
+        <div class="value green" id="kpi-hot">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Avg Est. Net Profit</div>
+        <div class="value" id="kpi-profit">$0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Best ROI</div>
+        <div class="value green" id="kpi-roi">0%</div>
+      </div>
+    </div>
+
+    <div class="card controls-grid">
+      <div class="ctrl">
+        <label for="search-input">Search Title</label>
+        <input type="text" id="search-input" placeholder="e.g. RTX, iPhone, mower, bike..." oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <label for="offer-pct">Low-Ball Offer % <span id="offer-pct-val">65%</span></label>
+        <input type="range" id="offer-pct" min="30" max="95" value="65" oninput="updateSliders()" />
+      </div>
+      <div class="ctrl">
+        <label for="fee-pct">Resell Fees / Gas % <span id="fee-pct-val">10%</span></label>
+        <input type="range" id="fee-pct" min="0" max="30" value="10" oninput="updateSliders()" />
+      </div>
+      <div class="ctrl">
+        <label for="min-profit">Min Profit ($)</label>
+        <input type="number" id="min-profit" value="0" step="10" oninput="render()" />
+      </div>
+      <div class="ctrl">
+        <label for="max-budget">Max Offer Budget ($)</label>
+        <input type="number" id="max-budget" placeholder="No limit" step="50" oninput="render()" />
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="setSort('title')">Listing ⇅</th>
+            <th onclick="setSort('price')">Ask Price ⇅</th>
+            <th onclick="setSort('marketValue')">Est. Comps / Value ⇅</th>
+            <th onclick="setSort('offer')">Target Offer ⇅</th>
+            <th onclick="setSort('profit')">Est. Profit ⇅</th>
+            <th onclick="setSort('roi')">ROI % ⇅</th>
+            <th>Signal</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="deals-tbody">
+          <tr>
+            <td colspan="8" class="empty-row">No listings loaded yet. Drop a CSV/JSON or click <strong>Load Demo Deals</strong>.</td>
