@@ -3,86 +3,360 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Local Arbitrage Bot</title>
+  <title>Local Arbitrage Bot — Low-Baller Tracker</title>
   <style>
-    .importer-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      max-width: 720px;
-      margin: 0 auto 24px;
-      font-family: system-ui, sans-serif;
+    :root {
+      --bg: #0f1117;
+      --panel: #171a23;
+      --panel-2: #1f2430;
+      --border: #2c3344;
+      --text: #e6e9f2;
+      --muted: #8b93a7;
+      --accent: #2ecc71;
+      --accent-dim: rgba(46, 204, 113, 0.14);
+      --blue: #3b82f6;
+      --warn: #f59e0b;
+      --bad: #ef4444;
     }
 
-    .webhook-row {
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    header .sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+
+    .header-actions {
       display: flex;
       gap: 8px;
-      align-items: center;
       flex-wrap: wrap;
     }
 
-    .webhook-row input {
-      flex: 1;
-      min-width: 240px;
-      padding: 8px 10px;
-      border: 1px solid #444;
-      border-radius: 6px;
+    .btn {
+      padding: 8px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .btn:hover:not(:disabled) { border-color: var(--blue); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-green { background: var(--accent); border-color: var(--accent); color: #081c10; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    /* Drop Zone + Webhook Row */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .top-grid { grid-template-columns: 1fr; }
     }
 
     .drop-zone {
-      border: 2px dashed #666;
+      border: 2px dashed var(--border);
       border-radius: 10px;
-      padding: 24px;
+      padding: 18px;
       text-align: center;
       cursor: pointer;
-      transition: border-color 0.2s, background 0.2s;
+      transition: 0.2s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
     .drop-zone.dragover {
-      border-color: #2ecc71;
-      background: rgba(46, 204, 113, 0.08);
+      border-color: var(--accent);
+      background: var(--accent-dim);
     }
 
-    .file-btn {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 6px 14px;
-      background: #2b6cb0;
-      color: #fff;
-      border-radius: 6px;
+    .status-text { font-size: 0.82rem; color: var(--muted); margin: 0; }
+
+    .webhook-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .webhook-box label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .webhook-row { display: flex; gap: 8px; }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
       cursor: pointer;
     }
 
-    .status-text {
-      font-size: 0.9rem;
-      color: #888;
-      margin-top: 10px;
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 720px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .kpi .label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .value { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+    .kpi .value.green { color: var(--accent); }
+
+    /* Controls Bar */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+
+    @media (max-width: 900px) {
+      .controls-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .ctrl label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    .ctrl label span { color: var(--accent); }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+    }
+
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    th:hover { color: var(--text); }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .item-title a { color: var(--text); text-decoration: none; font-weight: 600; }
+    .item-title a:hover { color: var(--blue); text-decoration: underline; }
+
+    .est-input {
+      width: 92px !important;
+      padding: 5px 7px !important;
+      font-size: 0.85rem !important;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-hot { background: var(--accent-dim); color: var(--accent); }
+    .badge-ok { background: rgba(245, 158, 11, 0.16); color: var(--warn); }
+    .badge-pass { background: rgba(239, 68, 68, 0.15); color: var(--bad); }
+
+    .empty-row {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px !important;
     }
   </style>
 </head>
 <body>
-  <div id="importer-panel" class="importer-panel">
-    <!-- Optional Discord Webhook -->
-    <div class="webhook-row">
-      <label for="discord-webhook">Discord Webhook (Optional):</label>
-      <input
-        type="url"
-        id="discord-webhook"
-        placeholder="https://discord.com/api/webhooks/..."
-      />
-      <button id="send-discord-btn" type="button" disabled>
-        Send Deals to Discord
-      </button>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Local Arbitrage Bot</h1>
+        <div class="sub">Client-side CSV/JSON low-ball calculator, filter workbench &amp; Discord alert sender</div>
+      </div>
+      <div class="header-actions">
+        <button id="demo-btn" class="btn" type="button">Load Demo Deals</button>
+        <button id="export-csv-btn" class="btn" type="button" disabled>Export Filtered CSV</button>
+        <button id="clear-btn" class="btn" type="button">Clear</button>
+      </div>
+    </header>
+
+    <!-- Importer + Webhook -->
+    <div class="card top-grid">
+      <div id="drop-zone" class="drop-zone">
+        <div><strong>Drag &amp; drop</strong> scraped CSV or JSON here</div>
+        <label class="btn btn-primary btn-sm">
+          Choose File
+          <input type="file" id="file-input" accept=".csv,.json" hidden />
+        </label>
+        <p id="import-status" class="status-text">Waiting for file — or hit "Load Demo Deals" above to test.</p>
+      </div>
+
+      <div class="webhook-box">
+        <label for="discord-webhook">Discord Webhook URL (saved in browser, optional)</label>
+        <input type="url" id="discord-webhook" placeholder="https://discord.com/api/webhooks/..." />
+        <div class="webhook-row">
+          <button id="send-discord-btn" class="btn btn-green" type="button" disabled style="flex:1;">
+            Send Top Filtered Deals to Discord
+          </button>
+        </div>
+      </div>
     </div>
 
-    <!-- Drag & Drop Zone -->
-    <div id="drop-zone" class="drop-zone">
-      <p><strong>Drag &amp; drop</strong> your scraped CSV or JSON file here, or</p>
-      <label class="file-btn">
-        Choose File
-        <input type="file" id="file-input" accept=".csv,.json" hidden />
-      </label>
-      <p id="import-status" class="status-text">Waiting for file...</p>
+    <!-- Live KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">Visible Deals</div>
+        <div class="value" id="kpi-count">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Strong Flips (≥30% ROI)</div>
+        <div class="value green" id="kpi-hot">0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Avg Est. Net Profit</div>
+        <div class="value" id="kpi-profit">$0</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Best ROI</div>
+        <div class="value green" id="kpi-roi">0%</div>
+      </div>
+    </div>
+
+    <!-- Interactive Filters & Calculator Sliders -->
+    <div class="card controls-grid">
+      <div class="ctrl">
+        <label for="search-input">Search Title</label>
+        <input type="text" id="search-input" placeholder="e.g. RTX, iPhone, mower, bike..." />
+      </div>
+      <div class="ctrl">
+        <label for="offer-pct">Low-Ball Offer % <span id="offer-pct-val">65%</span></label>
+        <input type="range" id="offer-pct" min="30" max="95" value="65" />
+      </div>
+      <div class="ctrl">
+        <label for="fee-pct">Resell Fees / Gas % <span id="fee-pct-val">10%</span></label>
+        <input type="range" id="fee-pct" min="0" max="30" value="10" />
+      </div>
+      <div class="ctrl">
+        <label for="min-profit">Min Profit ($)</label>
+        <input type="number" id="min-profit" value="0" step="10" />
+      </div>
+      <div class="ctrl">
+        <label for="max-budget">Max Offer Budget ($)</label>
+        <input type="number" id="max-budget" placeholder="No limit" step="50" />
+      </div>
+    </div>
+
+    <!-- Sortable Interactive Table -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="title">Listing ⇅</th>
+            <th data-sort="price">Ask Price ⇅</th>
+            <th data-sort="marketValue">Est. Comps / Value ⇅</th>
+            <th data-sort="offer">Target Offer ⇅</th>
+            <th data-sort="profit">Est. Profit ⇅</th>
+            <th data-sort="roi">ROI % ⇅</th>
+            <th>Signal</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="deals-tbody">
+          <tr>
+            <td colspan="8" class="empty-row">No listings loaded yet. Drop a CSV/JSON or click <strong>Load Demo Deals</strong>.</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
@@ -92,164 +366,34 @@
     const statusText = document.getElementById("import-status");
     const webhookInput = document.getElementById("discord-webhook");
     const sendDiscordBtn = document.getElementById("send-discord-btn");
+    const exportCsvBtn = document.getElementById("export-csv-btn");
+    const demoBtn = document.getElementById("demo-btn");
+    const clearBtn = document.getElementById("clear-btn");
 
-    let loadedDeals = [];
+    const searchInput = document.getElementById("search-input");
+    const offerPctSlider = document.getElementById("offer-pct");
+    const feePctSlider = document.getElementById("fee-pct");
+    const offerPctVal = document.getElementById("offer-pct-val");
+    const feePctVal = document.getElementById("fee-pct-val");
+    const minProfitInput = document.getElementById("min-profit");
+    const maxBudgetInput = document.getElementById("max-budget");
+    const tbody = document.getElementById("deals-tbody");
 
-    // Persist webhook locally so users only paste it once
+    const kpiCount = document.getElementById("kpi-count");
+    const kpiHot = document.getElementById("kpi-hot");
+    const kpiProfit = document.getElementById("kpi-profit");
+    const kpiRoi = document.getElementById("kpi-roi");
+
+    let rawDeals = [];
+    let filteredDeals = [];
+    let sortKey = "roi";
+    let sortDir = "desc";
+
+    // Restore saved webhook
     const savedWebhook = localStorage.getItem("lowballer_discord_webhook");
     if (savedWebhook) webhookInput.value = savedWebhook;
     webhookInput.addEventListener("input", () => {
       localStorage.setItem("lowballer_discord_webhook", webhookInput.value.trim());
     });
 
-    // Drag & Drop Events
-    ["dragenter", "dragover"].forEach((evt) => {
-      dropZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropZone.classList.add("dragover");
-      });
-    });
-
-    ["dragleave", "drop"].forEach((evt) => {
-      dropZone.addEventListener(evt, (e) => {
-        e.preventDefault();
-        dropZone.classList.remove("dragover");
-      });
-    });
-
-    dropZone.addEventListener("drop", (e) => {
-      const file = e.dataTransfer.files[0];
-      if (file) handleFile(file);
-    });
-
-    fileInput.addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (file) handleFile(file);
-    });
-
-    // File Handler
-    function handleFile(file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target.result;
-        try {
-          let rawItems = [];
-          if (file.name.toLowerCase().endsWith(".json")) {
-            const parsed = JSON.parse(content);
-            rawItems = Array.isArray(parsed) ? parsed : [parsed];
-          } else if (file.name.toLowerCase().endsWith(".csv")) {
-            rawItems = parseCSV(content);
-          } else {
-            throw new Error("Please upload a .csv or .json file.");
-          }
-
-          loadedDeals = rawItems.map(normalizeItem).filter((item) => item.price > 0);
-          statusText.textContent = `Loaded ${loadedDeals.length} valid listings from ${file.name}.`;
-          sendDiscordBtn.disabled = loadedDeals.length === 0;
-
-          // >>> HOOK THIS INTO YOUR EXISTING SCORING / TABLE FUNCTION <<<
-          if (typeof window.onListingsImported === "function") {
-            window.onListingsImported(loadedDeals);
-          }
-          console.log("Normalized Deals:", loadedDeals);
-        } catch (err) {
-          statusText.textContent = `Error: ${err.message}`;
-        }
-      };
-      reader.readAsText(file);
-    }
-
-    // Lightweight CSV parser (handles quoted fields with commas)
-    function parseCSV(text) {
-      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
-      if (lines.length < 2) return [];
-
-      const splitRow = (row) => {
-        const result = [];
-        let cur = "";
-        let inQuotes = false;
-        for (let i = 0; i < row.length; i++) {
-          const ch = row[i];
-          if (ch === '"' && row[i + 1] === '"') {
-            cur += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = !inQuotes;
-          } else if (ch === "," && !inQuotes) {
-            result.push(cur.trim());
-            cur = "";
-          } else {
-            cur += ch;
-          }
-        }
-        result.push(cur.trim());
-        return result;
-      };
-
-      const headers = splitRow(lines[0]).map((h) => h.replace(/^"|"$/g, ""));
-      return lines.slice(1).map((line) => {
-        const values = splitRow(line);
-        const obj = {};
-        headers.forEach((h, idx) => {
-          obj[h] = values[idx] ?? "";
-        });
-        return obj;
-      });
-    }
-
-    // Auto-map common scraper column names (Instant Data Scraper, Web Scraper, etc.)
-    function normalizeItem(row) {
-      const findVal = (keys) => {
-        const matchKey = Object.keys(row).find((k) =>
-          keys.some((pattern) => k.toLowerCase().includes(pattern))
-        );
-        return matchKey ? row[matchKey] : "";
-      };
-
-      const rawPrice = String(findVal(["price", "cost", "amount"]));
-      const price = parseFloat(rawPrice.replace(/[^0-9.]/g, "")) || 0;
-
-      return {
-        title: String(findVal(["title", "name", "listing", "item"]) || "Untitled"),
-        price,
-        url: String(findVal(["url", "link", "href"]) || ""),
-        raw: row,
-      };
-    }
-
-    // Optional Discord Webhook Sender (sends top 10 deals per embed batch)
-    sendDiscordBtn.addEventListener("click", async () => {
-      const webhookUrl = webhookInput.value.trim();
-      if (!webhookUrl) {
-        statusText.textContent = "Paste a Discord webhook URL first.";
-        return;
-      }
-
-      const topDeals = loadedDeals.slice(0, 10);
-      const embeds = topDeals.map((deal) => ({
-        title: deal.title.slice(0, 256),
-        url: deal.url.startsWith("http") ? deal.url : undefined,
-        description: `**Listed Price:** $${deal.price.toFixed(2)}`,
-        color: 0x2ecc71,
-      }));
-
-      try {
-        const res = await fetch(webhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            username: "Low Baller App",
-            content: `Imported **${loadedDeals.length}** listings (showing top ${topDeals.length}):`,
-            embeds,
-          }),
-        });
-
-        if (!res.ok) throw new Error(`Discord returned ${res.status}`);
-        statusText.textContent = "Sent deals to Discord!";
-      } catch (err) {
-        statusText.textContent = `Discord Error: ${err.message}`;
-      }
-    });
-  </script>
-</body>
-</html>
+    // Live slider
