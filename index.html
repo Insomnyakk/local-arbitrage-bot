@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Arbitrage Bot</title>
+  <style>
+    .importer-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 720px;
+      margin: 0 auto 24px;
+      font-family: system-ui, sans-serif;
+    }
+
+    .webhook-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .webhook-row input {
+      flex: 1;
+      min-width: 240px;
+      padding: 8px 10px;
+      border: 1px solid #444;
+      border-radius: 6px;
+    }
+
+    .drop-zone {
+      border: 2px dashed #666;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .drop-zone.dragover {
+      border-color: #2ecc71;
+      background: rgba(46, 204, 113, 0.08);
+    }
+
+    .file-btn {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 6px 14px;
+      background: #2b6cb0;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .status-text {
+      font-size: 0.9rem;
+      color: #888;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="importer-panel" class="importer-panel">
+    <!-- Optional Discord Webhook -->
+    <div class="webhook-row">
+      <label for="discord-webhook">Discord Webhook (Optional):</label>
+      <input
+        type="url"
+        id="discord-webhook"
+        placeholder="https://discord.com/api/webhooks/..."
+      />
+      <button id="send-discord-btn" type="button" disabled>
+        Send Deals to Discord
+      </button>
+    </div>
+
+    <!-- Drag & Drop Zone -->
+    <div id="drop-zone" class="drop-zone">
+      <p><strong>Drag &amp; drop</strong> your scraped CSV or JSON file here, or</p>
+      <label class="file-btn">
+        Choose File
+        <input type="file" id="file-input" accept=".csv,.json" hidden />
+      </label>
+      <p id="import-status" class="status-text">Waiting for file...</p>
+    </div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById("drop-zone");
+    const fileInput = document.getElementById("file-input");
+    const statusText = document.getElementById("import-status");
+    const webhookInput = document.getElementById("discord-webhook");
+    const sendDiscordBtn = document.getElementById("send-discord-btn");
+
+    let loadedDeals = [];
+
+    // Persist webhook locally so users only paste it once
+    const savedWebhook = localStorage.getItem("lowballer_discord_webhook");
+    if (savedWebhook) webhookInput.value = savedWebhook;
+    webhookInput.addEventListener("input", () => {
+      localStorage.setItem("lowballer_discord_webhook", webhookInput.value.trim());
+    });
+
+    // Drag & Drop Events
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+      });
+    });
+
+    dropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer.files[0];
+      if (file) handleFile(file);
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) handleFile(file);
+    });
+
+    // File Handler
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        try {
+          let rawItems = [];
+          if (file.name.toLowerCase().endsWith(".json")) {
+            const parsed = JSON.parse(content);
+            rawItems = Array.isArray(parsed) ? parsed : [parsed];
+          } else if (file.name.toLowerCase().endsWith(".csv")) {
+            rawItems = parseCSV(content);
+          } else {
+            throw new Error("Please upload a .csv or .json file.");
+          }
+
+          loadedDeals = rawItems.map(normalizeItem).filter((item) => item.price > 0);
+          statusText.textContent = `Loaded ${loadedDeals.length} valid listings from ${file.name}.`;
+          sendDiscordBtn.disabled = loadedDeals.length === 0;
+
+          // >>> HOOK THIS INTO YOUR EXISTING SCORING / TABLE FUNCTION <<<
+          if (typeof window.onListingsImported === "function") {
+            window.onListingsImported(loadedDeals);
+          }
+          console.log("Normalized Deals:", loadedDeals);
+        } catch (err) {
+          statusText.textContent = `Error: ${err.message}`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Lightweight CSV parser (handles quoted fields with commas)
+    function parseCSV(text) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== "");
+      if (lines.length < 2) return [];
+
+      const splitRow = (row) => {
+        const result = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < row.length; i++) {
+          const ch = row[i];
+          if (ch === '"' && row[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = !inQuotes;
+          } else if (ch === "," && !inQuotes) {
+            result.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        result.push(cur.trim());
+        return result;
+      };
+
+      const headers = splitRow(lines[0]).map((h) => h.replace(/^"|"$/g, ""));
+      return lines.slice(1).map((line) => {
+        const values = splitRow(line);
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = values[idx] ?? "";
+        });
+        return obj;
+      });
+    }
+
+    // Auto-map common scraper column names (Instant Data Scraper, Web Scraper, etc.)
+    function normalizeItem(row) {
+      const findVal = (keys) => {
+        const matchKey = Object.keys(row).find((k) =>
+          keys.some((pattern) => k.toLowerCase().includes(pattern))
+        );
+        return matchKey ? row[matchKey] : "";
+      };
+
+      const rawPrice = String(findVal(["price", "cost", "amount"]));
+      const price = parseFloat(rawPrice.replace(/[^0-9.]/g, "")) || 0;
+
+      return {
+        title: String(findVal(["title", "name", "listing", "item"]) || "Untitled"),
+        price,
+        url: String(findVal(["url", "link", "href"]) || ""),
+        raw: row,
+      };
+    }
+
+    // Optional Discord Webhook Sender (sends top 10 deals per embed batch)
+    sendDiscordBtn.addEventListener("click", async () => {
+      const webhookUrl = webhookInput.value.trim();
+      if (!webhookUrl) {
+        statusText.textContent = "Paste a Discord webhook URL first.";
+        return;
+      }
+
+      const topDeals = loadedDeals.slice(0, 10);
+      const embeds = topDeals.map((deal) => ({
+        title: deal.title.slice(0, 256),
+        url: deal.url.startsWith("http") ? deal.url : undefined,
+        description: `**Listed Price:** $${deal.price.toFixed(2)}`,
+        color: 0x2ecc71,
+      }));
+
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: "Low Baller App",
+            content: `Imported **${loadedDeals.length}** listings (showing top ${topDeals.length}):`,
+            embeds,
+          }),
+        });
+
+        if (!res.ok) throw new Error(`Discord returned ${res.status}`);
+        statusText.textContent = "Sent deals to Discord!";
+      } catch (err) {
+        statusText.textContent = `Discord Error: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
